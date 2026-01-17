@@ -11,6 +11,7 @@ class LoginController {
     try {
       final url = Uri.parse('${BaseUrl}/auth/login'); // 문자열을 UEL 객체로 변환
       final request = await httpClient.postUrl(url); // post요청 + await -> 비동기 대기(요청 끝날 때까지)
+      // 서버와 연결 될때 까지 기다리기
 
       request.headers.set(HttpHeaders.contentTypeHeader, 'application/json');
       // 헤더에 json으로 보낼 거 명시
@@ -27,8 +28,8 @@ class LoginController {
         "password": password,
       })));
 
-      final response = await request.close(); // 요청 전송, 서버 응답 대기(await)
-      final responseBody = await response.transform(utf8.decoder).join();
+      final response = await request.close(); // 요청 전송, 서버 응답 대기(await) 응답할때 까지 대시
+      final responseBody = await response.transform(utf8.decoder).join(); // 변환 할때까지 기다리기
 
       // 응답 json을 utf-8데이터로 변환 될 때까지 스트림에서 계속 받아 붙여 큰 json문자열로
 
@@ -56,6 +57,45 @@ class LoginController {
       }
     } catch (e) {
       log('로그인 실패: $e');
+      return null;
+    } finally {
+      httpClient.close();
+    }
+  }
+  
+  static Future<UserModel?> usersme(String? token) async {
+    final httpClient = HttpClient();
+    try {
+      final url = Uri.parse('${BaseUrl}/users/me'); // 문자열 주소를 HTTP주소로 변환
+      final request = await httpClient.getUrl(url); // GET 요청 끝날 때까지 기다리기
+
+      request.headers.set(HttpHeaders.contentTypeHeader, 'application/json'); // Content_Type
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer ${token}'); // Authorization
+
+      final response = await request.close(); // 요청 보낼 때까지 기다리기
+      // close(): HTTP 요청을 완료하고 서버로 전송하는 함수
+      // await로 요청이 보내질 때까지 기다리고
+      final responseBody = await response.transform(utf8.decoder).join();
+      // transform(): 스트림의 데이터를 변환하는 함수
+      // 변환 끝날 때까지 기다리기
+      // URF-8 Byte를 문자열로 변환
+      print(responseBody);
+
+      if (response.statusCode == 200) {
+        //{
+        //   "id": 1,
+        //   "name": "John",
+        //   "email": "john@example.com"
+        // }
+        // jsonDecode: 문자열(JSON 형식) → Dart 객체로 변환
+        final Map<String, dynamic> json = jsonDecode(responseBody);
+        return UserModel.fromJson(json['data']);
+        // 내가 만든 커스텀 생성자에 데이터 넣기
+      } else {
+        print('HTTP: ${response.statusCode}');
+      }
+    } catch (e) {
+      print('로그인 실패 $e');
       return null;
     } finally {
       httpClient.close();
